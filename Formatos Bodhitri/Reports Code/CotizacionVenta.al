@@ -23,6 +23,11 @@ reportextension 50100 "Cotizacion Venta Img" extends "LyL Rep.CotizacionVenta"
             column(ItemPictureMime_Line; GetItemPictureMime(Line))
             {
             }
+            // Proporción alto/ancho de la foto (0 si no hay). El RDL elige con ella (PDF, vista previa y
+            // Excel) una fila lo bastante alta para que la foto ocupe todo el ancho de la columna Imagen.
+            column(ItemPictureRatio_Line; GetItemPictureRatio(Line))
+            {
+            }
         }
     }
 
@@ -86,5 +91,47 @@ reportextension 50100 "Cotizacion Venta Img" extends "LyL Rep.CotizacionVenta"
             if TenantMedia."Mime Type" <> '' then
                 exit(TenantMedia."Mime Type");
         exit('image/jpeg');
+    end;
+
+    local procedure GetItemPictureRatio(SalesLine: Record "Sales Line"): Decimal
+    var
+        Item: Record Item;
+        TenantMedia: Record "Tenant Media";
+        InStr: InStream;
+        PicWidth: Integer;
+        PicHeight: Integer;
+    begin
+        if SalesLine.Type <> SalesLine.Type::Item then
+            exit(0);
+        if not Item.Get(SalesLine."No.") then
+            exit(0);
+        if Item.Picture.Count = 0 then
+            exit(0);
+        if not TenantMedia.Get(Item.Picture.Item(1)) then
+            exit(0);
+        PicWidth := TenantMedia.Width;
+        PicHeight := TenantMedia.Height;
+        if (PicWidth <= 0) or (PicHeight <= 0) then begin
+            // Si Tenant Media no guarda las medidas, se leen de la propia imagen.
+            TenantMedia.CalcFields(Content);
+            if not TenantMedia.Content.HasValue() then
+                exit(0);
+            TenantMedia.Content.CreateInStream(InStr);
+            if not TryGetImageSize(InStr, PicWidth, PicHeight) then
+                exit(0);
+            if (PicWidth <= 0) or (PicHeight <= 0) then
+                exit(0);
+        end;
+        exit(Round(PicHeight / PicWidth, 0.001));
+    end;
+
+    [TryFunction]
+    local procedure TryGetImageSize(InStr: InStream; var PicWidth: Integer; var PicHeight: Integer)
+    var
+        ImageHelper: Codeunit Image;
+    begin
+        ImageHelper.FromStream(InStr);
+        PicWidth := ImageHelper.GetWidth();
+        PicHeight := ImageHelper.GetHeight();
     end;
 }
