@@ -36,11 +36,20 @@ python recortar_productos.py productos.zip salida.zip
   .bmp .gif .webp .tif .tiff`; las subcarpetas se recorren).
 - **salida**: ruta del `.zip` de destino. Junto a él se escribe `reporte.csv`.
 
+> **Recomendado (recorte ajustado a los 4 lados):** usa el modo por defecto, es
+> decir **sin `--square`**. Así cada imagen queda pegada al producto por los
+> cuatro lados, sin blanco lateral. Usa `--square` solo si prefieres que todas
+> las imágenes salgan con el mismo marco cuadrado: eso rellena con blanco el lado
+> más corto (no recorta el producto).
+
 ## Ejemplos
 
 ```powershell
-# Salida PNG (conserva transparencia), cuadrada y con 10 px de margen
-python recortar_productos.py fotos\ salida.zip --format png --square --padding 10
+# Recomendado: recorte ajustado a los 4 lados (sin blanco lateral)
+python recortar_productos.py fotos\ salida.zip --format jpg
+
+# Opcional: lienzo cuadrado uniforme (rellena con blanco; no recorta el producto)
+python recortar_productos.py fotos\ salida.zip --format jpg --square
 
 # Ignorar sombras suaves y limitar el lado mayor a 1000 px
 python recortar_productos.py productos.zip salida.zip --tol 30 --max-size 1000
@@ -56,7 +65,7 @@ python recortar_productos.py productos.zip salida.zip --dividir 250
 | `--format {jpg,png}` | `jpg` | Formato de salida. La entrada puede ser webp/tif/bmp/gif: siempre se convierte. |
 | `--tol N` | `12` | Tolerancia al fondo (0-255). Súbela (25-40) para ignorar sombras suaves. |
 | `--padding N` | `0` | Margen en píxeles alrededor del producto. |
-| `--square` | off | Deja el resultado en lienzo cuadrado centrado. |
+| `--square` | off | Lienzo cuadrado centrado (rellena con blanco; no recorta el producto). Por defecto `off` = **ajustado a los 4 lados (recomendado)**. |
 | `--quality N` | `95` | Calidad JPG (0-100). |
 | `--min-pixeles N` | `2` | Píxeles mínimos por fila/columna para contar como producto (ignora motas). |
 | `--max-size N` | `1200` | Lado mayor máximo; reduce, nunca amplía (`0` = sin límite). |
