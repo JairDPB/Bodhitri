@@ -344,6 +344,8 @@ def recortar(entrada, salida, *, formato="jpg", tol=12, padding=0, square=False,
                 escritor.agregar(r["archivo_final"], datos)
                 log(f"[ok] {nombre} -> {r['archivo_final']}: {r['tamano_original']} -> {r['tamano_final']}")
             else:
+                # No entró al ZIP (vacía/error): no dejar un archivo_final que confunda.
+                r["archivo_final"] = ""
                 log(f"[x] {nombre}: {estado} - {mensaje}")
 
         usar_procesos = workers != 1 and len(validos) > 1

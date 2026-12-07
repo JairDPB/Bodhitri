@@ -173,7 +173,9 @@ def test_imagen_vacia(tmp_path):
 
     regs = rp.recortar(entrada, salida, workers=1, silencioso=True)
 
-    assert por_codigo(regs)["VACIA"]["estado"] == "vacia"
+    r = por_codigo(regs)["VACIA"]
+    assert r["estado"] == "vacia"
+    assert r["archivo_final"] == ""   # no entró al ZIP: sin archivo_final
     assert nombres_zip(salida) == []  # no se incluye
 
 
