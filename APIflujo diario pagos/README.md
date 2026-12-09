@@ -248,23 +248,33 @@ https://api.businesscentral.dynamics.com/v2.0/{tenantId}/{environment}/api/bodhi
 | `cuentaDeContrapartida` | Cuenta de contrapartida | Bal. Account No. (11)        | Code[20]  | N.º de banco/cuenta. |
 | `numeroDeTercero`       | Número de tercero       | D365L CO Third No. (66837)   | Code[35]  | Localización Colombia (D365LATAM). |
 | `TipoRegistroGen`       | Tipo de Registro Gen    | Gen. Posting Type (10)       | Enum      | ` `, `Purchase`, `Sale`. |
-| `NDocumentoExterno`     | N.º de documento externo| External Document No. (77)   | Code[35]  | **Autonumerado** desde la serie `EGRESO` si va vacío (ver abajo). |
+| `NDocumento`            | N.º de documento        | Document No. (7)             | Code[20]  | **Autonumerado** desde la serie `EGRESO` si va vacío (ver abajo). |
 | `numeroDeLinea`         | Número de línea         | Line No. (2)                 | Integer   | Solo lectura. Lo asigna el servidor. |
 | `ultimaModificacion`    | Última modificación     | SystemModifiedAt             | DateTime  | Solo lectura. |
 
-### Numeración automática del documento externo
+### Numeración automática del N.º de documento
 
-`NDocumentoExterno` (**External Document No.**, campo 77) se **autonumera en el
-servidor** cuando el POST no lo trae (o lo trae vacío):
+`NDocumento` (**Document No.**, campo 7) se **autonumera en el
+servidor** cuando el POST no lo trae (o lo trae vacío), con **un egreso por
+proveedor**:
 
-- `OnInsertRecord` llama a `codeunit 310 "No. Series".GetNextNo('EGRESO', "Posting Date")`
-  — la misma API estándar que usa BC para numerar cualquier documento.
+- **Mismo proveedor y misma fecha de registro → mismo N.º de documento.** Si el
+  diario (`PAGOS`/`TESORERIA`) ya tiene una línea de ese proveedor (tipo de
+  movimiento `Vendor`) con la misma `fechaDeRegistro`, la línea nueva reutiliza su
+  `Document No.`: varias facturas de un proveedor se pagan con un solo egreso. La
+  búsqueda se hace con el mismo bloqueo del N.º de línea, así que las iteraciones
+  en paralelo del "Aplicar a cada uno" no pueden crear dos egresos para el mismo
+  proveedor.
+- **Proveedor sin líneas en el diario (o con otra fecha) → número nuevo.**
+  `OnInsertRecord` llama a
+  `codeunit 310 "No. Series".GetNextNo('EGRESO', "Posting Date")` — la misma API
+  estándar que usa BC para numerar cualquier documento.
 - Eso **consume** la serie: actualiza `Últ. nº utilizado` / `Últ. fecha utilizada`
   de la línea de la serie (tabla **No. Series Line** 309). Si el último usado es
   `EGR7449`, la línea creada recibe **`EGR7450`**.
 - La fecha usada para elegir la línea de la serie es la `fechaDeRegistro` de la
   línea (ya resuelta a `WorkDate()` si el flujo no la envía).
-- Si el flujo **sí** manda `NDocumentoExterno`, se respeta ese valor y **no** se
+- Si el flujo **sí** manda `NDocumento`, se respeta ese valor y **no** se
   consume la serie.
 - El número asignado vuelve en la respuesta del POST, así que Power Automate
   puede guardarlo (p. ej. escribirlo de vuelta en SharePoint).
@@ -280,17 +290,16 @@ servidor** cuando el POST no lo trae (o lo trae vacío):
 
 Si la serie no existe, no es automática o no tiene línea vigente para esa fecha,
 BC lanza su error estándar y **el POST falla** (400) — a propósito: es preferible
-a insertar la línea con el documento externo en blanco.
+a insertar la línea con el N.º de documento en blanco.
 
-Para cambiar de serie edita `ExtDocNoSeriesTok` en
+Para cambiar de serie edita `DocNoSeriesTok` en
 [Pag50102.PaymentJournalLineAPI.al](pages/Pag50102.PaymentJournalLineAPI.al).
 
-> ⚠️ **No uses aquí la misma serie que el campo `Nº serie` de la sección
-> `TESORERIA`** (`Gen. Journal Batch`.`No. Series`). Esa serie la consume BC al
-> **registrar**, para el `Document No.` (ver `GenJnlPostBatch.CheckDocumentNo`);
-> si fuese la misma, cada línea gastaría dos números y `Document No.` y
-> `External Document No.` quedarían desalineados. Verifica en *Secciones diario
-> general* > `TESORERIA` qué serie tiene asignada.
+> ⚠️ **Antes de publicar, verifica la serie de la sección `TESORERIA`**
+> (`Gen. Journal Batch`.`No. Series`, en *Secciones diario general*). BC también
+> usa esa serie al **registrar**, para el `Document No.` (ver
+> `GenJnlPostBatch.CheckDocumentNo`). Si fuese `EGRESO`, el número se consumiría
+> dos veces o el registro podría fallar. Debe ser otra serie, o estar vacía.
 
 > **Plantilla/Sección fijas:** no se envían desde el flujo. La API los fija a
 > `PAGOS`/`TESORERIA` (filtro en `SourceTableView` para leer, y en `OnInsertRecord`
@@ -322,3 +331,45 @@ La respuesta incluye `id` y `numeroDeLinea` asignados. Para **leer** el diario:
 > **Símbolo D365LATAM:** el campo `numeroTercero` usa `"D365L CO Third No."` de la
 > localización Colombia. El símbolo **ya está** en `.alpackages` y el proyecto **compila**
 > (verificado). Solo requiere que la app D365LATAM esté instalada en el entorno destino.
+
+---
+
+## 9. API de Tipos de cambio (divisas)
+
+Expone la tabla **Currency Exchange Rate (330)** —los tipos de cambio de cada divisa— para
+leer/crear/actualizar desde Power Automate el valor en moneda extranjera y su conversión a
+la moneda local.
+
+- **Objeto:** `page 50137 "BDT Currency Exch. Rate API"` → [Pag50137.CurrencyExchRateAPI.al](pages/Pag50137.CurrencyExchRateAPI.al)
+- **Endpoint:** `.../api/bodhitri/maestros/v1.0/companies({companyId})/currencyExchangeRates`
+- **Clave OData:** `SystemId` (`id`). Clave real de la fila: `codDivisa` + `fechaInicial`.
+
+| Propiedad API (JSON)            | Campo tabla 330              | Tipo     | Significado |
+|---------------------------------|-----------------------------|----------|-------------|
+| `codDivisa`                     | Currency Code               | Code[10] | Divisa del tipo de cambio (p. ej. `USD`). |
+| `fechaInicial`                  | Starting Date               | Date     | Desde cuándo rige este tipo de cambio. |
+| `importeTipoCambio`             | Exchange Rate Amount        | Decimal  | **Valor en moneda extranjera** (base, p. ej. 1). |
+| `importeTipoCambioRelacional`   | Relational Exch. Rate Amount| Decimal  | **Conversión a moneda local** (p. ej. 4000). |
+| `codDivisaRelacional`           | Relational Currency Code    | Code[10] | Divisa relacional (normalmente vacío = local). |
+| `id` / `lastModifiedDateTime`   | SystemId / SystemModifiedAt | —        | Clave / auditoría (solo lectura). |
+
+**Conversión:** `ImporteLocal = ImporteExtranjero × (importeTipoCambioRelacional / importeTipoCambio)`.
+Ejemplo: `importeTipoCambio = 1`, `importeTipoCambioRelacional = 4000` → 1 USD = 4000 (local).
+
+**Leer el último tipo de cambio de una divisa:**
+```
+GET .../currencyExchangeRates?$filter=codDivisa eq 'USD'&$orderby=fechaInicial desc&$top=1
+```
+
+**Crear/actualizar un tipo de cambio (POST):**
+```json
+{
+  "codDivisa": "USD",
+  "fechaInicial": "2026-12-09",
+  "importeTipoCambio": 1,
+  "importeTipoCambioRelacional": 4000
+}
+```
+
+> **Permisos:** incluido en **"BDT Pagos API"** ([Per50100.PagosAPI.al](permissions/Per50100.PagosAPI.al))
+> con `tabledata "Currency Exchange Rate" = RIMD` y `page "BDT Currency Exch. Rate API" = X`.
