@@ -373,3 +373,43 @@ GET .../currencyExchangeRates?$filter=codDivisa eq 'USD'&$orderby=fechaInicial d
 
 > **Permisos:** incluido en **"BDT Pagos API"** ([Per50100.PagosAPI.al](permissions/Per50100.PagosAPI.al))
 > con `tabledata "Currency Exchange Rate" = RIMD` y `page "BDT Currency Exch. Rate API" = X`.
+
+---
+
+## 10. API de Movimientos de cliente (cartera)
+
+Expone la tabla **Cust. Ledger Entry (21)** —"Movs. clientes"— como entidad OData v4 de
+**solo lectura**, para consumir la cartera por cliente desde Power Automate.
+
+- **Objeto:** `page 50138 "BDT Cust. Ledger Entry API"` → [Pag50138.CustLedgerEntryAPI.al](pages/Pag50138.CustLedgerEntryAPI.al)
+- **Endpoint:** `.../api/bodhitri/contabilidad/v1.0/companies({companyId})/customerLedgerEntries`
+- **Clave OData:** `SystemId` (`id`). Hermana de la API de proveedores (50136).
+
+| Propiedad API (JSON) | Campo tabla 21 | Tipo | Notas |
+|----------------------|----------------|------|-------|
+| `id`                 | SystemId       | GUID | Clave (solo lectura). |
+| `numeroMovimiento`   | Entry No. (1)  | Integer | Único/creciente: traer solo lo nuevo (`numeroMovimiento gt N`). |
+| `numeroDeCliente`    | Customer No. (3) | Code[20] | |
+| `numeroDeDocumento`  | Document No. (6) | Code[20] | |
+| `importePendiente`   | Remaining Amount (14) | Decimal | FlowField (se calcula). No filtrable/ordenable. |
+| `fechaVencimiento`   | Due Date (37)  | Date | |
+| `alias`              | *(calculado)*  | Text | `Search Name` del cliente. **No filtrable/ordenable.** |
+
+### Sobre el `alias`
+
+La columna **"Alias"** de "Movs. clientes" **no es un campo de la tabla 21** (en la
+localización D365LATAM es una expresión de página), por eso **no aparece en Inspección
+de la página → Campos de tabla**. Esta API lo resuelve buscando el cliente y tomando su
+**`Search Name`** (nombre de búsqueda, normalmente en mayúsculas) en `OnAfterGetRecord`
+con caché — exactamente igual que la API de movimientos de proveedor (50136). Por ser
+calculado, no se puede usar en `$filter` ni `$orderby`.
+
+**Leer movimientos abiertos de un cliente** (ejemplo):
+```
+GET .../customerLedgerEntries?$filter=numeroDeCliente eq '901946512'
+```
+
+> **Permisos:** incluido en **"BDT Pagos API"** con `tabledata "Cust. Ledger Entry" = R`
+> (+ `Customer = R` para el alias) y `page "BDT Cust. Ledger Entry API" = X`.
+> Para traer solo movimientos **abiertos** o con **saldo**, se pueden exponer también
+> `abierto` (Open) e importes como en la API de proveedores — pídelo si lo necesitas.

@@ -51,6 +51,9 @@ permissionset 50100 "BDT Pagos API"
         // se busca en Proveedores (Vendor, ya concedido arriba) y Clientes.
         tabledata "G/L Entry" = R,
         tabledata Customer = R,
+        // Movimientos de cliente (API 50138): solo lectura. El alias se toma del
+        // "Search Name" del cliente (tabledata Customer ya concedido arriba).
+        tabledata "Cust. Ledger Entry" = R,
         // Tipos de cambio de divisa (API 50137): leer/crear/actualizar rates.
         tabledata "Currency Exchange Rate" = RIMD,
         page "BDT Gen. Journal Line API" = X,
@@ -59,5 +62,6 @@ permissionset 50100 "BDT Pagos API"
         page "BDT Purchase Header API" = X,
         page "BDT Posted Purch. Inv. API" = X,
         page "BDT G/L Entry API" = X,
-        page "BDT Currency Exch. Rate API" = X;
+        page "BDT Currency Exch. Rate API" = X,
+        page "BDT Cust. Ledger Entry API" = X;
 }
