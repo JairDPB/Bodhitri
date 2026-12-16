@@ -413,3 +413,61 @@ GET .../customerLedgerEntries?$filter=numeroDeCliente eq '901946512'
 > (+ `Customer = R` para el alias) y `page "BDT Cust. Ledger Entry API" = X`.
 > Para traer solo movimientos **abiertos** o con **saldo**, se pueden exponer también
 > `abierto` (Open) e importes como en la API de proveedores — pídelo si lo necesitas.
+
+---
+
+## 11. API del Diario de recepción de efectivo (sección RC)
+
+Gemela de la API del diario de pagos (§8) para los **recaudos**. La usa el flujo que envía a
+BC las líneas del **Cuadro de recaudos BH** (app *Caudal · Pagos y bancos*, camino
+*Recibos de caja*). Ruta en BC: **Tesorería > Diario de recepción de efectivo > RC**.
+
+- **Objeto:** `page 50139 "BDT Cash Receipt Jnl. Line API"` → [Pag50139.CashReceiptJournalLineAPI.al](pages/Pag50139.CashReceiptJournalLineAPI.al)
+- **Endpoint:**
+
+```
+https://api.businesscentral.dynamics.com/v2.0/{tenantId}/{environment}/api/bodhitri/pagos/v1.0/companies({companyId})/cashReceiptJournalLines
+```
+
+- **Plantilla:** no está fija. La API usa la plantilla de tipo **Recepción de efectivo**
+  (no periódica) que tenga la sección **RC**. Si no hay ninguna o hay varias, responde con
+  un error que lo explica.
+- **Campos:** **los mismos nombres JSON que `paymentJournalLines`** (§8), para armar el
+  flujo copiando el de pagos: `fechaDeRegistro`, `tipoDeMovimiento`, `numeroDeCuenta`,
+  `codigoFormaDePago`, `codigoMoneda`, `importe`, `tipoDeContrapartida`,
+  `cuentaDeContrapartida`, `numeroDeTercero`, `TipoRegistroGen`, `NDocumento`,
+  `LiqTipoDocumento`, `LiqNDocumento`, `Description` (+ `id`, `numeroDeLinea`, `ultimaModificacion`).
+- **N.º de documento (un recibo por cliente y fecha)**, si el flujo no lo envía:
+  - mismo cliente y misma `fechaDeRegistro` ya en el diario → reutiliza su N.º y la línea
+    se coloca justo después de las de ese recibo;
+  - si no → siguiente número **de la serie de la sección RC**, **sin consumirla**
+    (`PeekNextNo`), saltando los números ya usados por líneas sin registrar. BC consume
+    la serie al **registrar**, igual que con líneas creadas a mano.
+  - Si al registrar BC avisa que el N.º de documento no es el esperado, usar la acción
+    estándar **Renumerar documentos** del diario.
+- **Requisito:** la sección RC debe tener **serie de numeración** (*Secciones diario
+  general* → `Nos. serie`).
+
+### Ejemplo (POST) — recaudo de un cliente saldando su factura
+
+```json
+{
+  "fechaDeRegistro": "2026-12-16",
+  "tipoDeMovimiento": "Customer",
+  "numeroDeCuenta": "C00010",
+  "importe": -1500000,
+  "tipoDeContrapartida": "Bank Account",
+  "cuentaDeContrapartida": "001",
+  "numeroDeTercero": "900123456",
+  "LiqTipoDocumento": "Invoice",
+  "LiqNDocumento": "FV-000123"
+}
+```
+
+> El importe del cliente va **negativo** (abono a su cuenta) con contrapartida banco;
+> valida el signo con un caso real antes de operar en producción.
+
+> **Permisos:** incluido en **"BDT Pagos API"** con `page "BDT Cash Receipt Jnl. Line API" = X`,
+> `tabledata "Gen. Journal Template" = R` y `tabledata "Gen. Journal Batch" = R`.
+> Tras publicar, refresca la conexión de Business Central en Power Automate para que
+> aparezca `cashReceiptJournalLines`.

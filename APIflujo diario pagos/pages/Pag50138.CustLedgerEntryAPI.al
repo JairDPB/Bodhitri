@@ -92,6 +92,10 @@ page 50138 "BDT Cust. Ledger Entry API"
                 {
                     Caption = 'Alias';
                 }
+                field(TipoDocumento; Rec."Document Type")
+                {
+                    Caption = 'Tipo documento';
+                }
             }
         }
     }

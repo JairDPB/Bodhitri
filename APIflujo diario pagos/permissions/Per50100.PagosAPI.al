@@ -56,6 +56,10 @@ permissionset 50100 "BDT Pagos API"
         tabledata "Cust. Ledger Entry" = R,
         // Tipos de cambio de divisa (API 50137): leer/crear/actualizar rates.
         tabledata "Currency Exchange Rate" = RIMD,
+        // Diario de recepción de efectivo (API 50139): busca la plantilla de tipo
+        // "Recepción de efectivo" con la sección RC y lee la serie de esa sección.
+        tabledata "Gen. Journal Template" = R,
+        tabledata "Gen. Journal Batch" = R,
         page "BDT Gen. Journal Line API" = X,
         page "BDT Payment Journal Line API" = X,
         page "BDT Item API" = X,
@@ -63,5 +67,6 @@ permissionset 50100 "BDT Pagos API"
         page "BDT Posted Purch. Inv. API" = X,
         page "BDT G/L Entry API" = X,
         page "BDT Currency Exch. Rate API" = X,
-        page "BDT Cust. Ledger Entry API" = X;
+        page "BDT Cust. Ledger Entry API" = X,
+        page "BDT Cash Receipt Jnl. Line API" = X;
 }
