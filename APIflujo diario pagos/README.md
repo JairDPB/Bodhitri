@@ -440,13 +440,13 @@ https://api.businesscentral.dynamics.com/v2.0/{tenantId}/{environment}/api/bodhi
 - **N.º de documento (un recibo por cliente y fecha)**, si el flujo no lo envía:
   - mismo cliente y misma `fechaDeRegistro` ya en el diario → reutiliza su N.º y la línea
     se coloca justo después de las de ese recibo;
-  - si no → siguiente número **de la serie de la sección RC**, **sin consumirla**
-    (`PeekNextNo`), saltando los números ya usados por líneas sin registrar. BC consume
-    la serie al **registrar**, igual que con líneas creadas a mano.
-  - Si al registrar BC avisa que el N.º de documento no es el esperado, usar la acción
-    estándar **Renumerar documentos** del diario.
-- **Requisito:** la sección RC debe tener **serie de numeración** (*Secciones diario
-  general* → `Nos. serie`).
+  - si no → siguiente número **de la serie de la sección RC**, y **se consume**
+    (`GetNextNo`), igual que la serie `EGRESO` en pagos: actualiza *Últ. n.º utilizado*
+    y cada recibo continúa desde el último usado.
+- **Requisitos:** la sección RC debe tener **serie de numeración** (*Secciones diario
+  general* → `Nos. serie`) y esa serie debe tener **Nos. manuales** activado. Al registrar,
+  BC compara el N.º de documento con el siguiente de la serie de la sección; como ya se
+  consumió al crear la línea, no coincide y BC exige números manuales.
 
 ### Ejemplo (POST) — recaudo de un cliente saldando su factura
 

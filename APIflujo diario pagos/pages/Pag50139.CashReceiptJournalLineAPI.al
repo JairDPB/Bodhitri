@@ -23,12 +23,14 @@
 //   * Si el diario ya tiene líneas del MISMO cliente con la MISMA fecha de registro,
 //     se reutiliza su N.º de documento y la línea nueva se coloca justo después de
 //     las de ese documento (para que BC las registre juntas).
-//   * Si no, se toma el siguiente número de la serie de la SECCIÓN RC (la estándar
-//     de BC para ese diario), sin consumirla (PeekNextNo), saltando los números que
-//     ya están usados en líneas del diario sin registrar. BC consume la serie al
-//     REGISTRAR, como cuando las líneas se crean a mano.
-//   * Si al registrar BC avisa que el N.º de documento no es el esperado, usar la
-//     acción estándar "Renumerar documentos" del diario.
+//   * Si no, se toma el siguiente número de la serie de la SECCIÓN RC y se CONSUME
+//     (GetNextNo), igual que la serie EGRESO en la API de pagos: actualiza
+//     "Últ. n.º utilizado" y "Últ. fecha utilizada" de la línea vigente de la serie
+//     (No. Series Line, 309), así cada recibo continúa desde el último usado.
+//   * REQUISITO: esa serie debe tener activado "Nos. manuales". Al registrar, BC
+//     compara el N.º de documento con el siguiente de la serie de la sección
+//     (Gen. Jnl.-Post Batch); como el número ya se consumió al crear la línea, no
+//     coincide y BC exige que la serie admita números manuales (TestManual).
 //
 // Endpoint (entorno online):
 //   .../api/bodhitri/pagos/v1.0/companies({id})/cashReceiptJournalLines
@@ -180,6 +182,8 @@ page 50139 "BDT Cash Receipt Jnl. Line API"
         end;
 
         // N.º de documento: un recibo por cliente y fecha de registro.
+        // La búsqueda y el consumo de la serie usan el bloqueo tomado arriba: las
+        // iteraciones en paralelo del flujo no crean dos recibos para el mismo cliente.
         if Rec."Document No." = '' then begin
             if Rec."Posting Date" = 0D then
                 Rec."Posting Date" := WorkDate();
@@ -200,7 +204,8 @@ page 50139 "BDT Cash Receipt Jnl. Line API"
                 end;
             end;
 
-            // 2) Recibo nuevo: siguiente número libre de la serie de la sección RC.
+            // 2) Recibo nuevo: se consume el siguiente número de la serie de la sección RC
+            //    (continúa desde el último usado, como EGRESO en la API de pagos).
             if Rec."Document No." = '' then
                 Rec."Document No." := SiguienteNumeroRecibo(Rec."Journal Template Name", Rec."Journal Batch Name", Rec."Posting Date");
         end;
@@ -266,27 +271,16 @@ page 50139 "BDT Cash Receipt Jnl. Line API"
         exit(AlFinal);
     end;
 
-    // Siguiente número de la serie de la sección (sin consumirla), saltando los que ya
-    // tienen líneas en el diario sin registrar.
+    // Siguiente número de la serie de la sección, CONSUMIÉNDOLA: GetNextNo actualiza
+    // "Últ. n.º utilizado" de la serie (igual que DocNoSeriesTok = 'EGRESO' en la API de pagos).
     local procedure SiguienteNumeroRecibo(Plantilla: Code[10]; Seccion: Code[10]; Fecha: Date): Code[20]
     var
         GenJournalBatch: Record "Gen. Journal Batch";
-        Usada: Record "Gen. Journal Line";
         NoSeries: Codeunit "No. Series";
-        Candidato: Code[20];
     begin
         GenJournalBatch.Get(Plantilla, Seccion);
         if GenJournalBatch."No. Series" = '' then
             Error(SinSerieErr, Seccion, Plantilla);
-
-        Candidato := NoSeries.PeekNextNo(GenJournalBatch."No. Series", Fecha);
-        Usada.SetRange("Journal Template Name", Plantilla);
-        Usada.SetRange("Journal Batch Name", Seccion);
-        Usada.SetRange("Document No.", Candidato);
-        while not Usada.IsEmpty() do begin
-            Candidato := IncStr(Candidato);
-            Usada.SetRange("Document No.", Candidato);
-        end;
-        exit(Candidato);
+        exit(NoSeries.GetNextNo(GenJournalBatch."No. Series", Fecha));
     end;
 }
