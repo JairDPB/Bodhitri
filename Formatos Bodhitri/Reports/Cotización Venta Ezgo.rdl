@@ -6068,6 +6068,12 @@ UUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUU
         <Field Name="VATEntry_AmountFormat">
           <DataField>VATEntry_AmountFormat</DataField>
         </Field>
+        <Field Name="ItemPhotoLoad">
+          <DataField>ItemPhotoLoad</DataField>
+        </Field>
+        <Field Name="ItemPhoto">
+          <DataField>ItemPhoto</DataField>
+        </Field>
         <Field Name="ItemPicture_Line">
           <DataField>ItemPicture_Line</DataField>
         </Field>

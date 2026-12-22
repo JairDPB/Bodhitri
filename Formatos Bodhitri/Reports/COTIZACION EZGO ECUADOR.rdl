@@ -5800,6 +5800,12 @@ Wcp2VQVEzz/I6rnfT45fMefq8P6wxWVCM17M9kPVmfb/ANeWHzj8LvU5s1uV3zFeBitianNmtyu+YrwA
         <Field Name="VATEntry_AmountFormat">
           <DataField>VATEntry_AmountFormat</DataField>
         </Field>
+        <Field Name="ItemPhotoLoad">
+          <DataField>ItemPhotoLoad</DataField>
+        </Field>
+        <Field Name="ItemPhoto">
+          <DataField>ItemPhoto</DataField>
+        </Field>
         <Field Name="ItemPicture_Line">
           <DataField>ItemPicture_Line</DataField>
         </Field>

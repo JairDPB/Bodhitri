@@ -15,6 +15,11 @@ reportextension 50100 "Cotizacion Venta Img" extends "LyL Rep.CotizacionVenta"
         // "Line" es el dataitem de líneas (tabla Sales Line) del reporte 50201.
         add(Line)
         {
+            // Foto del producto como IMAGEN real (BLOB de Tenant Media) para el layout WORD.
+            // (El Base64 de abajo es solo para los RDLC; Word no decodifica Base64.)
+            column(ItemPhotoLoad; LoadItemPhoto(Line)) { }
+            column(ItemPhoto; ItemPhotoMedia.Content) { }
+
             // Imagen del producto en Base64 (se decodifica en el RDL).
             column(ItemPicture_Line; GetItemPictureBase64(Line))
             {
@@ -51,7 +56,108 @@ reportextension 50100 "Cotizacion Venta Img" extends "LyL Rep.CotizacionVenta"
             LayoutFile = 'Reports/COTIZACION EZGO ECUADOR.rdl';
             Caption = 'Cotización Venta Ezgo (ECUADOR)';
         }
+
+        // NUEVO diseño en Word. El compilador genera el .docx base con el esquema del
+        // dataset (custom XML part); el diseño visual se termina en Word con el
+        // Panel de asignación XML, enlazando los mismos campos que usan los RDLC.
+        layout("CotizacionVentaWordBDT")
+        {
+            Type = Word;
+            LayoutFile = 'Reports/CotizacionVentaEzgo.docx';
+            Caption = 'Cotización Venta Ezgo (Word)';
+        }
     }
+
+    var
+        ItemPhotoMedia: Record "Tenant Media";
+
+    // Prepara (por línea) la IMAGEN que verá el layout Word en 'ItemPhoto':
+    //  - Con foto: la redimensiona a una ALTURA uniforme (conservando proporción, con tope de ancho),
+    //    para que todas salgan del mismo tamaño (BC dibuja la imagen del dataset a su tamaño nativo).
+    //  - Sin foto: genera una imagen BLANCA del mismo marco, para que BC NO muestre su placeholder (recuadro).
+    // Va en una columna ANTES de 'ItemPhoto' para que su Content ya esté listo.
+    local procedure LoadItemPhoto(SalesLine: Record "Sales Line"): Text
+    var
+        Item: Record Item;
+        SrcMedia: Record "Tenant Media";
+        Img: Codeunit Image;
+        InStr: InStream;
+        OutStr: OutStream;
+    begin
+        Clear(ItemPhotoMedia);
+        // IMPORTANTE: 'and' en AL NO hace cortocircuito -> if anidados para no llamar
+        // Item.Picture.Item(1) cuando no hay foto (Count=0) y evitar "index fuera de rango".
+        if SalesLine.Type = SalesLine.Type::Item then
+            if Item.Get(SalesLine."No.") then
+                if Item.Picture.Count > 0 then
+                    if SrcMedia.Get(Item.Picture.Item(1)) then begin
+                        SrcMedia.CalcFields(Content);
+                        if SrcMedia.Content.HasValue() then begin
+                            SrcMedia.Content.CreateInStream(InStr);
+                            if TryResizeImage(Img, InStr) then begin
+                                ItemPhotoMedia.Content.CreateOutStream(OutStr);
+                                Img.Save(OutStr);
+                                exit('');
+                            end;
+                        end;
+                    end;
+        // Sin foto (o imagen ilegible): imagen BLANCA del tamaño del marco.
+        WriteWhiteImage(ItemPhotoMedia);
+        exit('');
+    end;
+
+    [TryFunction]
+    local procedure TryResizeImage(var Img: Codeunit Image; InStr: InStream)
+    var
+        ow: Integer;
+        oh: Integer;
+        nw: Integer;
+        nh: Integer;
+    begin
+        Img.FromStream(InStr);
+        ow := Img.GetWidth();
+        oh := Img.GetHeight();
+        if (ow <= 0) or (oh <= 0) then
+            Error('imagen sin dimensiones');   // falla el TryFunction -> se usa imagen blanca
+        nh := PhotoTargetHeight();
+        nw := (ow * nh) div oh;                 // ancho que conserva la proporción a esa altura
+        if nw > PhotoMaxWidth() then begin
+            nw := PhotoMaxWidth();
+            nh := (oh * nw) div ow;
+        end;
+        if nw < 1 then nw := 1;
+        if nh < 1 then nh := 1;
+        Img.Resize(nw, nh);
+    end;
+
+    local procedure WriteWhiteImage(var Media: Record "Tenant Media")
+    var
+        Img: Codeunit Image;
+        OutStr: OutStream;
+    begin
+        Img.FromBase64(WhitePngBase64());
+        Img.Resize(PhotoMaxWidth(), PhotoTargetHeight());
+        Media.Content.CreateOutStream(OutStr);
+        Img.Save(OutStr);
+    end;
+
+    // Tamaño objetivo de la foto en píxeles (BC dibuja ~96 ppp; la columna mide 2,4 cm ≈ 90 px).
+    // Ajusta estos dos valores si en BC se ven grandes/pequeñas.
+    local procedure PhotoTargetHeight(): Integer
+    begin
+        exit(90);
+    end;
+
+    local procedure PhotoMaxWidth(): Integer
+    begin
+        exit(78);
+    end;
+
+    // PNG blanco de 1x1 (se reescala al marco) para los ítems sin foto.
+    local procedure WhitePngBase64(): Text
+    begin
+        exit('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAANSURBVBhXY/j///9/AAn7A/0FQ0XKAAAAAElFTkSuQmCC');
+    end;
 
     local procedure GetItemPictureBase64(SalesLine: Record "Sales Line"): Text
     var
